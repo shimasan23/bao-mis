@@ -1,9 +1,9 @@
+venv/
 __pycache__/
 *.pyc
-*.pyo
-*.pyd
 db.sqlite3
-/media/
-/staticfiles/
-venv/
+*.log
 .env
+/static/
+media/
+
