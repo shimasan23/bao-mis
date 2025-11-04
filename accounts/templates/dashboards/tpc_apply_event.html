@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h2 class="fw-bold mb-3">🧾 Apply to Join Event</h2>
+  <p class="text-muted">
+    Submit all required documents to participate in this event. BAO will review and approve your application.
+  </p>
+
+  <div class="card shadow-sm p-4 border-0">
+    <h5 class="fw-semibold mb-3">📅 {{ event.event_name }}</h5>
+    <p class="small text-muted mb-3">Venue: {{ event.location }} | {{ event.start_date|date:"M d" }} - {{ event.end_date|date:"M d, Y" }}</p>
+
+    <form method="POST" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <h6 class="fw-semibold mt-3 mb-3">📎 Required Documents</h6>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">🛍️ List of All Products & Prices</label>
+          <input type="file" name="product_list" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png" required>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label">📜 Mayor’s/Business Permit or Barangay Clearance</label>
+          <input type="file" name="business_permit" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png" required>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label">🪪 Government ID and/or NBI Clearance</label>
+          <input type="file" name="gov_id" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png" required>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label">🍱 Valid Keep Food Safe Certificate (if selling food)</label>
+          <input type="file" name="kfs_cert" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png">
+          <small class="text-muted">Optional — only required for food sellers</small>
+        </div>
+      </div>
+
+      <div class="text-end mt-4">
+        <button type="submit" class="btn btn-primary px-4">Submit Application</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

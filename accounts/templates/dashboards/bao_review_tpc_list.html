@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>👥 Concessionaire Applications</h3>
+  <p class="text-muted">
+    These concessionaires have been approved by EOR and are waiting for BAO review.
+  </p>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body">
+      {% for event, apps in grouped_tpc_apps.items %}
+        <!-- Event Header -->
+        <div class="bg-primary bg-opacity-10 p-3 mb-1 rounded d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="fw-bold text-primary mb-1">
+              Event: {{ event.event_name|title }}
+              <button 
+                class="btn btn-sm btn-outline-primary ms-2 collapse-toggle"
+                data-bs-toggle="collapse"
+                data-bs-target="#event-{{ event.id }}"
+                aria-expanded="false"
+              >
+                ⬇
+              </button>
+            </h5>
+            <p class="mb-0 small text-muted">EOR: <strong>{{ event.eor.username }}</strong></p>
+          </div>
+        </div>
+
+        <!-- Collapsible TPC Table -->
+        <div class="collapse mb-3" id="event-{{ event.id }}">
+          <table class="table table-bordered align-middle text-center mt-2">
+            <thead class="table-light">
+              <tr>
+                <th>TPC</th>
+                <th>EOR Status</th>
+                <th>BAO Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for app in apps %}
+                <tr>
+                  <td class="fw-semibold">{{ app.tpc.username }}</td>
+                  <td>
+                    {% if app.eor_status == "Approved" %}
+                      <span class="badge bg-success">Approved</span>
+                    {% elif app.eor_status == "Rejected" %}
+                      <span class="badge bg-danger">Rejected</span>
+                    {% else %}
+                      <span class="badge bg-secondary">Pending</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if app.bao_status == "Approved" %}
+                      <span class="badge bg-success">Approved</span>
+                    {% elif app.bao_status == "Rejected" %}
+                      <span class="badge bg-danger">Rejected</span>
+                    {% else %}
+                      <span class="badge bg-warning text-dark">{{ app.bao_status|default:"Pending" }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <a href="{% url 'bao_review_tpc_requirements' app.id %}" 
+                       class="btn btn-outline-primary btn-sm">
+                      🔍 Review Requirements
+                    </a>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="4" class="text-muted small">No TPCs for this event.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% empty %}
+        <p class="text-muted text-center my-4">No concessionaire applications found.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- 🔽 Bootstrap and rotation script -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const toggles = document.querySelectorAll(".collapse-toggle");
+
+  toggles.forEach(btn => {
+    const target = document.querySelector(btn.dataset.bsTarget);
+    target.addEventListener("show.bs.collapse", () => {
+      btn.textContent = "⮝";
+    });
+    target.addEventListener("hide.bs.collapse", () => {
+      btn.textContent = "⬇";
+    });
+  });
+});
+</script>
+{% endblock %}

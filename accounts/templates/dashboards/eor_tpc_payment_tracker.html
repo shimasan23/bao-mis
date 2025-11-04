@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>📊 TPC Payments Tracker — {{ event.event_name }}</h3>
+
+  <table class="table table-bordered text-center mt-3 align-middle" id="tpc-table">
+    <thead class="table-light">
+      <tr>
+        <th>Concessionaire</th>
+        <th>Proof of Payment</th>
+        <th>Status</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for app in tpc_apps %}
+      <tr data-app-id="{{ app.id }}" class="
+        {% if app.eor_status == 'Removed' %}table-danger
+        {% elif app.eor_status == 'Approved' %}table-success
+        {% endif %}
+      ">
+        <td>{{ app.tpc.username }}</td>
+        <td>
+          {% if app.payment_proof %}
+            <a href="{{ app.payment_proof.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">View</a>
+          {% else %}
+            <span class="text-muted small">No proof yet</span>
+          {% endif %}
+        </td>
+        <td class="status-cell">{{ app.payment_status }}</td>
+        <td>
+          <button class="btn btn-success btn-sm" onclick="updateTPCStatus(this, 'approve')">Approve</button>
+          <button class="btn btn-danger btn-sm" onclick="updateTPCStatus(this, 'remove')">Remove TPC</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+   <!-- ⬅ Back button moved to bottom -->
+  <hr class="my-4">
+  <div class="text-end">
+    <a href="{% url 'eor_pay_soa_detail' event.id %}" class="btn btn-outline-secondary">
+      ⬅ Back to SoA Details
+    </a>
+  </div>
+</div>
+
+<script>
+function updateTPCStatus(button, action) {
+  const row = button.closest("tr");
+  const appId = row.dataset.appId;
+
+  if (action === "remove") {
+    const remarks = prompt("⚠️ Are you sure you want to remove this TPC?\nPlease enter a reason below:");
+    if (!remarks) {
+      alert("❌ Action cancelled — remarks required to remove TPC.");
+      return;
+    }
+
+    sendRequest(appId, action, remarks, row);
+  } else {
+    sendRequest(appId, action, "", row);
+  }
+}
+
+function sendRequest(appId, action, remarks, row) {
+  fetch(window.location.href, {
+    method: "POST",
+    headers: {
+      "X-Requested-With": "XMLHttpRequest",
+      "X-CSRFToken": "{{ csrf_token }}",
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: new URLSearchParams({
+      app_id: appId,
+      action: action,
+      remarks: remarks
+    })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.status === "success") {
+      if (action === "approve") {
+        row.classList.remove("table-danger");
+        row.classList.add("table-success");
+      } else if (action === "remove") {
+        row.classList.remove("table-success");
+        row.classList.add("table-danger");
+      }
+    } else {
+      alert("⚠️ Error: " + data.message);
+    }
+  })
+  .catch(err => console.error(err));
+}
+</script>
+{% endblock %}

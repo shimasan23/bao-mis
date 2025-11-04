@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>🔍 Review Requirements for {{ app.tpc.username }}</h3>
+  <p class="text-muted">
+    Event: <strong>{{ app.event.event_name }}</strong> |
+    EOR Status:
+    {% if app.eor_status == "Approved" %}
+      <span class="badge bg-success">Approved</span>
+    {% elif app.eor_status == "Rejected" %}
+      <span class="badge bg-danger">Rejected</span>
+    {% else %}
+      <span class="badge bg-secondary">Pending</span>
+    {% endif %}
+  </p>
+
+  <!-- Requirements Table -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+      <table class="table align-middle text-center">
+        <thead class="table-primary">
+          <tr>
+            <th>File</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in requirements %}
+          <tr>
+            <td>
+              {% if req.file %}
+                <a href="{{ req.file.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">View</a>
+              {% else %}
+                <span class="text-muted small">No file</span>
+              {% endif %}
+            </td>
+            <td class="text-start">{{ req.description }}</td>
+            <td>
+              {% if req.status == "Approved" %}
+                <span class="badge bg-success">Approved</span>
+              {% elif req.status == "Rejected" %}
+                <span class="badge bg-danger">Rejected</span>
+              {% else %}
+                <span class="badge bg-secondary">Pending</span>
+              {% endif %}
+            </td>
+            <td>{{ req.remarks|default:"—" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-muted text-center">No requirements uploaded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- BAO Action Buttons -->
+  <div class="d-flex justify-content-between align-items-center">
+    <a href="{% url 'bao_review_tpc_list' %}" class="btn btn-outline-primary btn-sm">⬅️ Back to TPC List</a>
+
+    <div>
+      <form method="post" id="baoActionForm" class="d-inline">
+        {% csrf_token %}
+        <input type="hidden" name="action" id="baoAction">
+        <input type="hidden" name="remarks" id="baoRemarks">
+        <button type="button" class="btn btn-success" onclick="confirmBAOAction('approve')">Approve</button>
+        <button type="button" class="btn btn-danger" onclick="confirmBAOAction('reject')">Reject</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function confirmBAOAction(action) {
+  let remarks = "";
+
+  if (action === "approve") {
+    if (!confirm("Are you sure you want to approve this concessionaire?")) return;
+  } else if (action === "reject") {
+    remarks = prompt("Are you sure you want to reject this concessionaire?\n\nPlease enter your remarks below:");
+    if (remarks === null) return; // cancelled
+  }
+
+  // set hidden form fields
+  document.getElementById("baoAction").value = action;
+  document.getElementById("baoRemarks").value = remarks || "";
+
+  const form = document.getElementById("baoActionForm");
+  const formData = new FormData(form);
+
+  fetch(window.location.href, {
+    method: "POST",
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+    body: formData
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.status === "success") {
+      alert(`Concessionaire successfully ${action === 'approve' ? 'approved' : 'rejected'}.`);
+      window.location.href = "{% url 'bao_review_tpc_list' %}";
+    } else {
+      alert("Failed to process action.");
+    }
+  })
+  .catch(err => console.error("Error:", err));
+}
+</script>
+{% endblock %}

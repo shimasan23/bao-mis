@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}BAO Home{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column align-items-center justify-content-center" style="height: 80vh;">
+  <div class="text-center">
+    <h1 class="fw-bold text-primary mb-3">Welcome, {{ user.username }}!</h1>
+    <p class="fs-5 text-muted">You are logged in to <strong>RTMIS (Rental & Transaction Management Information System)</strong>.</p>
+    <p class="text-secondary mt-3">Use the sidebar to manage event applications and concessionaire reviews.</p>
+  </div>
+</div>
+{% endblock %}

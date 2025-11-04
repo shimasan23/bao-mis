@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3 class="mb-3">📁 Manage Existing Events</h3>
+  <p class="text-muted">View your event applications and resubmit rejected or requested-for-resubmission requirements if needed.</p>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle text-center">
+          <thead class="table-primary">
+            <tr>
+              <th>Event Name</th>
+              <th>Venue</th>
+              <th>Start Date</th>
+              <th>End Date</th>
+              <th>Status</th>
+              <th>BAO Remarks</th>
+              <th>Concessionaires</th>
+              <th>SoA</th>
+              <th>Payment</th>
+            </tr>
+          </thead>
+          <tbody>
+
+            {% for event in events %}
+            <tr>
+              <td class="fw-semibold text-primary">{{ event.event_name }}</td>
+              <td>{{ event.venue }}</td>
+              <td>{{ event.start_date|date:"M d, Y" }}</td>
+              <td>{{ event.end_date|date:"M d, Y" }}</td>
+              <td>
+                {% if event.status == "Approved" %}
+                  <span class="badge bg-success">Approved</span>
+                {% elif event.status == "Rejected" %}
+                  <span class="badge bg-danger">Rejected</span>
+                {% elif event.status == "Needs Resubmission" %}
+                  <span class="badge bg-warning text-dark">Needs Resubmission</span>
+                {% elif event.status == "Closed" %}
+                  <span class="badge" style="background-color: #fd7e14; color: white;">Closed</span>
+                {% elif event.status == "For TPC Payment" or event.status == "For Payment" %}
+                  <span class="badge" style="background-color: #fd7e14; color: white;">Payment Period</span>
+                {% else %}
+                  <span class="badge bg-secondary">Under Review</span>
+                {% endif %}
+              </td>
+
+              {% if event.status == "Rejected" %}
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+              {% else %}
+                <td>{{ event.remarks|default:"—" }}</td>
+
+                <td>
+                  {% if event.status == "Needs Resubmission" %}
+                    <button class="btn btn-outline-warning btn-sm fw-semibold rounded shadow-sm px-3"
+                            style="border-width:2px;"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#collapse-{{ event.id }}"
+                            aria-expanded="false"
+                            aria-controls="collapse-{{ event.id }}">
+                      🔁 Re-submit
+                    </button>
+                  {% elif event.status == "Approved" %}
+                    <a href="{% url 'eor_manage_tpc_applications' event.id %}" class="btn btn-outline-success btn-sm">
+                      👥 View TPC Applications
+                    </a>
+                  {% else %}
+                    <span class="text-muted small">Unavailable</span>
+                  {% endif %}
+                </td>
+
+                <td>
+                  {% if event.soa_set.exists %}
+                    <a href="#" class="text-primary">View SoA</a>
+                  {% else %}
+                    <span class="text-muted">No SoA yet</span>
+                  {% endif %}
+                </td>
+
+                <td>
+                  {% if event.payment_set.exists %}
+                    <span class="badge bg-success">Paid</span>
+                  {% else %}
+                    <span class="text-muted">No payment yet</span>
+                  {% endif %}
+                </td>
+              {% endif %}
+            </tr>
+
+            {% if event.status == "Needs Resubmission" %}
+            <tr>
+              <td colspan="9" class="p-0 border-0">
+                <div class="collapse" id="collapse-{{ event.id }}">
+                  <div class="bg-light p-3 rounded-bottom shadow-sm">
+                    <form method="post" enctype="multipart/form-data" action="{% url 'eor_resubmit_event' event.id %}">
+                      {% csrf_token %}
+                      <table class="table table-sm align-middle mb-3">
+                        <thead class="table-light">
+                          <tr>
+                            <th>Prev Upload</th>
+                            <th>Requirement</th>
+                            <th>Status</th>
+                            <th>Upload New Req</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {% for req in event.requirement_set.all %}
+                            {% if req.status == "Rejected" or req.status == "Needs Resubmission" %}
+                            <tr>
+                              <td>
+                                {% if req.file %}
+                                  <a href="{{ req.file.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">View</a>
+                                {% else %}
+                                  <span class="text-muted small">No previous file</span>
+                                {% endif %}
+                              </td>
+                              <td class="text-start">{{ req.description }}</td>
+                              <td>
+                                {% if req.status == "Rejected" %}
+                                  <span class="badge bg-danger">{{ req.status }}</span>
+                                {% elif req.status == "Needs Resubmission" %}
+                                  <span class="badge bg-warning text-dark">{{ req.status }}</span>
+                                {% endif %}
+                              </td>
+                              <td>
+                                <input type="file" name="req_{{ req.id }}_file"
+                                       accept=".pdf,.jpg,.png,.doc,.docx"
+                                       class="form-control form-control-sm" required>
+                              </td>
+                            </tr>
+                            {% endif %}
+                          {% empty %}
+                            <tr>
+                              <td colspan="4" class="text-center text-muted small">
+                                No rejected or resubmission-needed requirements.
+                              </td>
+                            </tr>
+                          {% endfor %}
+                        </tbody>
+                      </table>
+                      <div class="text-end">
+                        <button type="submit" class="btn btn-primary btn-sm fw-semibold px-3">
+                          Submit Resubmission
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            {% endif %}
+            {% empty %}
+            <tr>
+              <td colspan="9" class="text-center text-muted py-3">No events yet.</td>
+            </tr>
+            {% endfor %}
+
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 🟦 Ensure Bootstrap JS is loaded -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% endblock %}

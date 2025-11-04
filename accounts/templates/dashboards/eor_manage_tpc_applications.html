@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>👥 Manage TPC Applications for {{ event.event_name|title }}</h3>
+  <p class="text-muted">Approve or reject third-party concessionaires who applied for your event.</p>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body">
+      <table class="table align-middle text-center">
+        <thead class="table-primary">
+          <tr>
+            <th>TPC Name</th>
+            <th>Status</th>
+            <th>Requirements</th>
+            <th>Payment</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in tpc_apps %}
+
+          <tr>
+            <td class="fw-semibold">
+              <button class="btn btn-link text-dark p-0" data-bs-toggle="collapse" data-bs-target="#reqs-{{ app.id }}">
+                {{ app.tpc.username }}
+              </button>
+            </td>
+            <td>
+              {% if app.eor_status == "Approved" %}
+                <span class="badge bg-success">Approved</span>
+              {% elif app.eor_status == "Rejected" %}
+                <span class="badge bg-danger">Rejected</span>
+              {% else %}
+                <span class="badge bg-secondary">Pending</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if app.bao_status == "Under Review" %}
+                <span class="badge bg-warning text-dark">Under Review</span>
+              {% else %}
+                <span class="badge bg-secondary">{{ app.bao_status|default:"No status" }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if app.payment_status == "Paid" %}
+                <span class="text-success">Paid</span>
+              {% else %}
+                <span class="text-muted">No payment yet</span>
+              {% endif %}
+            </td>
+            <td>
+  <form method="post" class="d-inline">
+    {% csrf_token %}
+    <input type="hidden" name="app_id" value="{{ app.id }}">
+    <button type="button" class="btn btn-success btn-sm" onclick="confirmTPCAction('{{ app.id }}', 'approve')">Approve</button>
+    <button type="button" class="btn btn-danger btn-sm" onclick="confirmTPCAction('{{ app.id }}', 'reject')">Reject</button>
+  </form>
+</td>
+
+          </tr>
+
+          <!-- Collapsible Requirements -->
+          <tr class="collapse bg-light" id="reqs-{{ app.id }}">
+            <td colspan="5">
+              <div class="p-3">
+                <table class="table table-sm align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>File</th>
+                      <th>Description</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for req in app.requirements %}
+                    <tr>
+                      <td>
+                        {% if req.file %}
+                          <a href="{{ req.file.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">View</a>
+                        {% else %}
+                          <span class="text-muted small">No file</span>
+                        {% endif %}
+                      </td>
+                      <td class="text-start">{{ req.description }}</td>
+                      <td>
+                        {% if req.status == "Approved" %}
+                          <span class="badge bg-success">Approved</span>
+                        {% elif req.status == "Rejected" %}
+                          <span class="badge bg-danger">Rejected</span>
+                        {% elif req.status == "Under Review" %}
+                          <span class="badge bg-warning text-dark">Under Review</span>
+                        {% else %}
+                          <span class="badge bg-secondary">{{ req.status|default:"Pending" }}</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                      <td colspan="3" class="text-center text-muted small">No uploaded requirements yet.</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center text-muted py-3">No TPC applications yet.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ JS INCLUDED INSIDE THE CONTENT BLOCK -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+function confirmTPCAction(appId, action) {
+  let remarks = "";
+
+  if (action === "approve") {
+    if (!confirm("Are you sure you want to accept this concessionaire?")) return;
+  } 
+  else if (action === "reject") {
+    remarks = prompt("Are you sure you want to reject this concessionaire?\n\nPlease enter your remarks below:");
+    if (remarks === null) return; // Cancelled
+  }
+
+  const form = document.querySelector(`input[value="${appId}"]`).closest("form");
+  const formData = new FormData(form);
+  formData.append("action", action);
+  formData.append("remarks", remarks);
+
+  fetch(window.location.href, {
+    method: "POST",
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+    body: formData
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.status === "success") {
+      const row = document.querySelector(`#reqs-${appId}`)?.previousElementSibling || form.closest("tr");
+      const badgeCell = row.querySelector("td:nth-child(2)");
+      const newBadge = d.new_status === "Approved"
+        ? '<span class="badge bg-success">Approved</span>'
+        : '<span class="badge bg-danger">Rejected</span>';
+      badgeCell.innerHTML = newBadge;
+      alert(`Concessionaire successfully ${d.new_status.toLowerCase()}.`);
+    } else {
+      alert("Failed to update status.");
+    }
+  })
+  .catch(e => console.error("Error updating:", e));
+}
+</script>
+
+<div class="text-end mt-3">
+  <button class="btn btn-dark" onclick="confirmCloseApplications('{{ event.id }}', '{{ event.event_name|escapejs }}')">
+    🔒 Close Applications
+  </button>
+</div>
+
+<script>
+function confirmCloseApplications(eventId, eventName) {
+  const fd = new FormData();
+  fd.append("event_id", eventId);
+  fd.append("action", "close_applications");
+  fd.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+  fetch(window.location.href, {
+    method: "POST",
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+    body: fd
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.status === "blocked") {
+      alert(d.message || "Some TPCs are still under review.");
+      return;
+    }
+    if (d.status === "confirm_rejected") {
+      if (!confirm(d.message || "There are rejected applications. Proceed?")) return;
+
+      const fd2 = new FormData();
+      fd2.append("event_id", eventId);
+      fd2.append("action", "close_applications");
+      fd2.append("confirm", "1");
+      fd2.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+      return fetch(window.location.href, {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        body: fd2
+      }).then(r => r.json());
+    }
+    return d;
+  })
+  .then(d2 => {
+    if (!d2) return;
+    if (d2.status === "success") {
+      alert(d2.message || `Applications for "${eventName}" have been closed.`);
+      location.reload();
+    } else if (d2.status && d2.status !== "blocked") {
+      alert("Failed to close applications. Please try again.");
+    }
+  })
+  .catch(err => console.error("Close applications error:", err));
+}
+</script>
+
+
+{% endblock %}

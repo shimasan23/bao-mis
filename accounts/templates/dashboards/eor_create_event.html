@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h2 class="fw-bold mb-3">📝 Create New Event</h2>
+  <p class="text-muted">Submit your event details and upload all required documents for BAO review.</p>
+
+  <form method="POST" enctype="multipart/form-data" class="card shadow-sm p-4 border-0">
+    {% csrf_token %}
+    
+    <!-- Event Details -->
+    <div class="row mb-3">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">Event Name</label>
+        <input type="text" name="event_name" class="form-control" placeholder="Enter event name" required>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">Venue / Location</label>
+        <input type="text" name="location" class="form-control" placeholder="Enter venue or location" required>
+      </div>
+    </div>
+
+    <div class="row mb-4">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">Start Date</label>
+        <input type="date" name="start_date" class="form-control" required>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">End Date</label>
+        <input type="date" name="end_date" class="form-control" required>
+      </div>
+    </div>
+
+    <hr>
+
+    <!-- Attach Requirements -->
+    <h5 class="fw-semibold mb-3">📎 Attach Required Documents</h5>
+    <p class="small text-muted mb-4">
+      Please upload clear and valid copies of each required document. Accepted formats: PDF, DOCX, or image files.
+    </p>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label">🏢 Approved Request from Building Administrator for Venue</label>
+        <input type="file" name="building_request" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png" required>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">🧾 Activity Permit (OVCSA)</label>
+        <input type="file" name="activity_permit" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png" required>
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">🏬 Business Profile / Existing Business Info</label>
+        <input type="file" name="business_profile" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png" required>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">📜 Mayor’s / Business Permit</label>
+        <input type="file" name="mayors_permit" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png" required>
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">🪪 Government ID (with picture and signature)</label>
+        <input type="file" name="gov_id" class="form-control" accept=".pdf,.doc,.docx,.jpg,.png" required>
+      </div>
+    </div>
+
+    <hr class="my-3">
+
+<!-- 🧾 Upload Payment QR / Bank Details -->
+<div class="mb-3">
+  <label class="form-label fw-semibold">Attach Payment Details for Concessionaires</label>
+  <input type="file" name="payment_images" accept="image/*" class="form-control" multiple required>
+  <small class="text-muted">
+    Upload all your payment method images here (e.g., GCash, Maya, BPI QR codes, etc.)
+  </small>
+</div>
+
+
+<div class="text-end mt-4">
+      <button type="submit" class="btn btn-primary px-4">Submit Event</button>
+    </div>
+
+  </form>
+</div>
+{% endblock %}

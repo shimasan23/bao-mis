@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block title %}TPC Dashboard{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h3 class="fw-bold mb-3">📋 TPC Dashboard</h3>
+  <p class="text-muted">Track your event applications, upload requirements, and manage payments.</p>
+
+  <!-- 🟦 Current Applications -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-light fw-semibold">
+      <i class="bi bi-clipboard-check"></i> Your Current Applications
+    </div>
+    <div class="card-body">
+      <table class="table table-hover align-middle text-center">
+        <thead class="table-primary">
+          <tr>
+            <th>Event</th>
+            <th>Venue</th>
+            <th>Duration</th>
+            <th>Payment</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in applications %}
+          <tr>
+            <td class="fw-semibold">{{ app.event.event_name }}</td>
+            <td>{{ app.event.venue }}</td>
+            <td>{{ app.event.start_date|date:"M d, Y" }} → {{ app.event.end_date|date:"M d, Y" }}</td>
+            <td>
+              {% if app.payment_status == "Paid" %}
+                <span class="badge bg-success">Paid</span>
+              {% elif app.payment_status == "Pending" %}
+                <span class="badge bg-warning text-dark">Pending</span>
+              {% elif app.bao_status != "Approved" %}
+                <span class="text-muted small">Payment locked until BAO approval</span>
+              {% elif app.eor_status == "Rejected" or app.bao_status == "Rejected" %}
+                <span class="text-danger small fw-semibold">❌ Application has been rejected</span>
+              {% elif app.eor_status == "Approved" and app.bao_status == "Approved" and app.event.status != "Pending" and app.event.soa_set.first.issued_by_eor %}
+                <div class="mt-2">
+                  <a class="btn btn-primary btn-sm" href="{% url 'tpc_pay_eor' app.id %}">💳 Pay</a>
+                </div>
+              {% else %}
+                <span class="text-muted small">Awaiting EOR payment issuance</span>
+              {% endif %}
+            </td>
+            <td>
+              <button class="btn btn-outline-primary btn-sm fw-semibold"
+                      data-bs-toggle="collapse"
+                      data-bs-target="#details-{{ app.id }}"
+                      aria-expanded="false"
+                      aria-controls="details-{{ app.id }}">
+                🔽 View Details
+              </button>
+            </td>
+          </tr>
+
+          <!-- Collapsible Details -->
+<tr class="collapse bg-light" id="details-{{ app.id }}">
+  <td colspan="5">
+    <div class="p-3 bg-light rounded text-start">
+      <p class="mb-2">
+        <strong>EOR Status:</strong>
+        {% if app.eor_status == "Approved" %}
+          <span class="badge bg-success">Approved</span>
+        {% elif app.eor_status == "Rejected" %}
+          <span class="badge bg-danger">Rejected</span>
+        {% elif app.eor_status == "Removed" %}
+          <span class="badge bg-danger">Removed</span>
+        {% else %}
+          <span class="badge bg-secondary">Pending</span>
+        {% endif %}
+        <span class="ms-2"><strong>Remarks:</strong> {{ app.eor_remarks|default:"—" }}</span>
+      </p>
+
+      <p class="mb-0">
+        <strong>BAO Status:</strong>
+        {% if app.bao_status == "Approved" %}
+          <span class="badge bg-success">Approved</span>
+        {% elif app.bao_status == "Rejected" %}
+          <span class="badge bg-danger">Rejected</span>
+        {% elif app.bao_status == "Pending" %}
+          <span class="badge bg-warning text-dark">Pending</span>
+        {% else %}
+          <span class="badge bg-secondary">Not Submitted</span>
+        {% endif %}
+        <span class="ms-2"><strong>Remarks:</strong> {{ app.bao_remarks|default:"—" }}</span>
+      </p>
+    </div>
+  </td>
+</tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center text-muted py-3">
+              No current applications found.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 🟩 Available Events -->
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-light fw-semibold">
+      <i class="bi bi-calendar-event"></i> Available Events to Join
+    </div>
+    <div class="card-body">
+      <table class="table table-hover align-middle text-center">
+        <thead class="table-success">
+          <tr>
+            <th>Event Name</th>
+            <th>Venue</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Status</th>
+            <th>Apply</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for event in available_events %}
+          <tr>
+            <td>{{ event.event_name }}</td>
+            <td>{{ event.venue }}</td>
+            <td>{{ event.start_date|date:"M d, Y" }}</td>
+            <td>{{ event.end_date|date:"M d, Y" }}</td>
+            <td><span class="badge bg-success">Open</span></td>
+            <td>
+              <a href="{% url 'tpc_apply_event' event.id %}" class="btn btn-primary btn-sm">Apply</a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-3">
+              No available events to join.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% endblock %}

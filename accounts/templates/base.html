@@ -1,0 +1,136 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dashboard{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+        padding-top: 70px;  /* adds vertical space below the black navbar */
+        }
+      body {
+        overflow-x: hidden;
+        background-color: #f8f9fa;
+      }
+      .sidebar {
+        position: fixed;
+        top: 56px; /* height of navbar */
+        left: 0;
+        width: 230px;
+        height: calc(100vh - 56px);
+        background-color: #f8f9fa;
+        border-right: 1px solid #dee2e6;
+        padding: 15px;
+        overflow-y: auto;
+      }
+      .sidebar-link {
+        color: #212529;
+        text-decoration: none;
+        display: block;
+        padding: 6px 0;
+      }
+      .sidebar-link.active {
+        font-weight: 600;
+        color: #0d6efd;
+      }
+      .sidebar-link:hover {
+        color: #0d6efd;
+      }
+      .main-content {
+        margin-left: 230px;
+        padding: 25px;
+      }
+    </style>
+</head>
+<body>
+
+  <!-- 🔹 Top Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top shadow-sm">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-semibold" href="#">RTMIS BAO</a>
+      <div class="d-flex align-items-center">
+        {% if user.is_authenticated %}
+          <span class="text-light me-3 small">Logged in as {{ user.username }}</span>
+          <a href="{% url 'logout' %}" class="btn btn-outline-light btn-sm">Logout</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <!-- 🔹 Sidebar -->
+  <div class="sidebar">
+    <h6 class="fw-bold text-primary mb-3">📋 Menu</h6>
+    <ul class="nav flex-column small">
+
+      {% if user.profile.role == 'BAO' %}
+        <li class="nav-item mb-2">
+          <a href="{% url 'bao_home' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'bao_home' %}active{% endif %}">🏠 Home</a>
+        </li>
+        <li class="nav-item mb-2">
+          <a href="{% url 'bao_dashboard' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'bao_dashboard' %}active{% endif %}">📁 NrBA Applications</a>
+        </li>
+        <li class="nav-item mb-2">
+          <a href="{% url 'bao_review_tpc_list' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'bao_review_tpc_list' %}active{% endif %}">👥 Concessionaire Applications</a>
+        </li>
+        <li class="nav-item mb-2">
+          <a href="{% url 'bao_reports' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'bao_reports' %}active{% endif %}">📊 Reports</a>
+        </li>
+
+      {% elif user.profile.role == 'EOR' %}
+        <li class="nav-item mb-2">
+          <a href="{% url 'eor_home' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'eor_home' %}active{% endif %}">🏠 Home</a>
+        </li>
+        <li class="nav-item mb-2">
+          <a href="{% url 'eor_create_event' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'eor_create_event' %}active{% endif %}">➕ Add New Event</a>
+        </li>
+        <li class="nav-item mb-2">
+          <a href="{% url 'eor_manage_events' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'eor_manage_events' %}active{% endif %}">📁 Your Events</a>
+        </li>
+        <li class="nav-item mb-2">
+          <a href="{% url 'eor_pay_soa_list' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'eor_pay_soa_list' %}active{% endif %}">💳 Pay Your SoA</a>
+        </li>
+
+      {% elif user.profile.role == 'TPC' %}
+        <li class="nav-item mb-2">
+          <a href="{% url 'tpc_dashboard' %}"
+             class="sidebar-link {% if request.resolver_match.url_name == 'tpc_dashboard' %}active{% endif %}">🛍️ TPC Dashboard</a>
+        </li>
+      {% endif %}
+    </ul>
+  </div>
+
+  <!-- 🔹 Main Content -->
+  <main class="main-content">
+    {% block content %}
+    {% endblock %}
+  </main>
+
+  <!-- 🔹 Footer -->
+  <footer class="text-center text-muted small py-3">
+    © 2025 RTMIS | Developed by <strong>Philippe Canlas</strong>
+  </footer>
+
+  <!-- 🔹 Auto-dismiss alerts -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const alerts = document.querySelectorAll('.alert');
+      alerts.forEach(a => {
+        setTimeout(() => a.classList.remove('show'), 4000);
+        setTimeout(() => a.remove(), 5000);
+      });
+    });
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

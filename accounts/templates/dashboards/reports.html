@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h3>📊 Event Reports / History</h3>
+
+  <!-- Export Options -->
+  <div class="card mb-4 shadow-sm">
+    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">📊 Export Options</h5>
+      <div class="d-flex gap-2">
+        <a href="?{{ request.GET.urlencode }}&export=excel" class="btn btn-success btn-sm">⬇️ Excel</a>
+        <a href="?{{ request.GET.urlencode }}&export=pdf" class="btn btn-danger btn-sm">📄 PDF</a>
+        <a href="{% url 'bao_export_csv' %}" class="btn btn-outline-secondary btn-sm">📊 CSV</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <form method="get" class="row g-3 mb-4 align-items-center">
+    <div class="col-md-4">
+      <input type="text" name="name" class="form-control"
+             placeholder="Search Event Name"
+             value="{{ selected_name }}">
+    </div>
+
+    <div class="col-md-3">
+      <select name="month" class="form-select">
+        <option value="">All Months</option>
+        {% for m in months %}
+          <option value="{{ m.num }}"
+            {% if selected_month == m.num|stringformat:"s" %}selected{% endif %}>
+            {{ m.name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-3">
+      <select name="year" class="form-select">
+        <option value="">All Years</option>
+        {% for y in years %}
+          <option value="{{ y }}"
+            {% if selected_year == y|stringformat:"s" %}selected{% endif %}>
+            {{ y }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary w-100">Filter</button>
+    </div>
+  </form>
+
+  <!-- Table -->
+  <div class="table-responsive">
+    <table class="table table-striped align-middle text-center">
+      <thead>
+        <tr>
+          <th>Event Name</th>
+          <th>Center</th>
+          <th>Date</th>
+          <th>Status</th>
+          <th>Total Amount</th>
+          <th>SoA</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in events %}
+        <tr id="event-row-{{ e.id }}">
+          <td>{{ e.event_name }}</td>
+          <td>{{ e.location }}</td>
+          <td>{{ e.start_date|date:"M d, Y" }}</td>
+          <td><span class="badge bg-secondary">{{ e.status }}</span></td>
+
+          <!-- 💰 Total Amount Column -->
+          <td>
+            {% with soa=e.soa_set.first %}
+            <div class="d-flex justify-content-center align-items-center">
+              {% if soa and soa.eor_issued_amount %}
+                <input type="number" class="form-control form-control-sm w-50 text-center" 
+                       value="{{ soa.eor_issued_amount }}" readonly>
+              {% else %}
+                <input type="number" id="amount-{{ e.id }}" 
+                       class="form-control form-control-sm w-50 text-center" 
+                       placeholder="₱" min="0" step="0.01">
+                <button class="btn btn-success btn-sm ms-2" onclick="submitAmount({{ e.id }})">Enter</button>
+              {% endif %}
+            </div>
+            {% endwith %}
+          </td>
+
+          <!-- 📄 SoA View Column -->
+          <td>
+            {% with soa=e.soa_set.first %}
+              {% if soa and soa.soa_file %}
+                <a href="{{ soa.soa_file.url }}" target="_blank" class="btn btn-outline-primary btn-sm">📄 View</a>
+              {% else %}
+                <span class="text-muted small">No SoA</span>
+              {% endif %}
+            {% endwith %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No archived events found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- JS: Inline Amount Entry -->
+<script>
+function submitAmount(eventId) {
+  const input = document.getElementById(`amount-${eventId}`);
+  const amount = input.value.trim();
+  if (!amount) {
+    alert("Please enter an amount.");
+    return;
+  }
+
+  const fd = new FormData();
+  fd.append("amount", amount);
+  fd.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+  fetch(`/bao/update-eor-amount/${eventId}/`, {
+    method: "POST",
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+    body: fd
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.status === "success") {
+      input.value = d.amount;
+      input.setAttribute("readonly", true);
+      input.classList.add("bg-light");
+      const btn = input.nextElementSibling;
+      if (btn) btn.remove();
+      alert("💰 Amount recorded successfully!");
+    } else {
+      alert(d.message || "Error updating amount.");
+    }
+  })
+  .catch(err => console.error("Error:", err));
+}
+</script>
+{% endblock %}

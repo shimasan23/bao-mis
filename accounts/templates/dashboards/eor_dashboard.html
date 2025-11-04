@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h2>📋 EOR Dashboard</h2>
+
+  {% if event %}
+    <p class="text-muted">
+      Manage your event requirements and applications for event <strong>{{ event.event_name }}</strong>.
+    </p>
+  {% else %}
+    <p class="text-muted">Manage your event requirements and applications.</p>
+  {% endif %}
+
+  {% for req in requirements %}
+    {% if req.status == "Needs Resubmission" %}
+      <div class="alert alert-warning">
+        ⚠️ BAO requested resubmission for "{{ req.description }}". Reason: {{ req.remarks }}
+        {% if req.resubmission_due %}
+          <br><small class="text-danger">Due by: {{ req.resubmission_due }}</small>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endfor %}
+
+  <!-- Upload Requirement -->
+  {% if event and event.status == "Approved" %}
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h5>📤 Upload New Requirement</h5>
+      <form method="post"
+            enctype="multipart/form-data"
+            action="{% if event %}{% url 'upload_requirement' %}?event_id={{ event.id }}{% else %}{% url 'upload_requirement' %}{% endif %}">
+        {% csrf_token %}
+        <div class="row g-2">
+          <div class="col-md-6">
+            <input type="file" name="file" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <input type="text" name="description" placeholder="Description" class="form-control" required>
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Upload</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="alert alert-secondary">
+    ⏳ You can only upload requirements once your event is approved by BAO.
+  </div>
+  {% endif %}
+
+  <!-- Requirements Table -->
+  <div class="card shadow-sm">
+    <div class="card-body">
+      <h5>📁 Your Submitted Requirements</h5>
+
+      <table class="table table-striped align-middle mt-3">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>File</th>
+            <th>Status</th>
+            <th>Remarks</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in requirements %}
+          <tr>
+            <td>{{ req.description }}</td>
+            <td>
+              <a href="{{ req.file.url }}" target="_blank" class="btn btn-outline-primary btn-sm">View</a>
+            </td>
+            <td>
+              {% if req.status == "Approved" %}
+                <span class="badge bg-success">{{ req.status }}</span>
+              {% elif req.status == "Needs Resubmission" %}
+                <span class="badge bg-warning text-dark">{{ req.status }}</span>
+              {% elif req.status == "Rejected" %}
+                <span class="badge bg-danger">{{ req.status }}</span>
+              {% else %}
+                <span class="badge bg-secondary">{{ req.status }}</span>
+              {% endif %}
+              {% if req.resubmission_due %}
+                <br><small class="text-danger">Due by: {{ req.resubmission_due }}</small>
+              {% endif %}
+            </td>
+            <td>{{ req.remarks|default:"—" }}</td>
+            <td>
+              {% if req.status == "Needs Resubmission" and not req.is_past_due %}
+              <form method="post" enctype="multipart/form-data" action="{% url 'eor_resubmit_requirement' req.id %}">
+                {% csrf_token %}
+                <input type="file" name="file" class="form-control form-control-sm mb-1" required>
+                <button type="submit" class="btn btn-warning btn-sm">Resubmit</button>
+              </form>
+              {% elif req.status == "Needs Resubmission" and req.is_past_due %}
+                <span class="text-danger small">⏰ Missed deadline</span>
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center text-muted">No requirements uploaded yet.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

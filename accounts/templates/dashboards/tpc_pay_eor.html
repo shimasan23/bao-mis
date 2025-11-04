@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Pay EOR{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h3>💳 Payment for {{ event.event_name }}</h3>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <h5>EOR Payment Methods</h5>
+      {% if eor_payment_details %}
+        <div class="d-flex flex-wrap gap-3">
+          {% for p in eor_payment_details %}
+            <div class="text-center">
+              <img src="{{ p.image.url }}" class="img-thumbnail mb-2" width="200" alt="Payment Method">
+              <div class="small text-muted">{{ p.uploaded_at|date:"M d, Y" }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted">No payment methods uploaded by the EOR yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="mb-3">
+      <label class="form-label">Upload Your Proof of Payment</label>
+      <input type="file" name="proof_of_payment" accept="image/*" class="form-control" required>
+    </div>
+    <button type="submit" class="btn btn-success">✅ Submit Payment Proof</button>
+    <a href="{% url 'tpc_dashboard' %}" class="btn btn-secondary">⬅ Back</a>
+  </form>
+</div>
+{% endblock %}
