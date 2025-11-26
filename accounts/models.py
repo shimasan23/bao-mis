@@ -1,9 +1,9 @@
 from django.db import models
 from django.contrib.auth.models import User
 
-# -------------------------------
+
 # PROFILE
-# -------------------------------
+
 class Profile(models.Model):
     ROLE_CHOICES = [
         ('BAO', 'BAO'),
@@ -17,9 +17,9 @@ class Profile(models.Model):
         return f"{self.user.username} ({self.role})"
 
 
-# -------------------------------
+
 # EVENT APPLICATION
-# -------------------------------
+
 class EventApplication(models.Model):
     eor = models.ForeignKey(User, on_delete=models.CASCADE, related_name="events")
     event_name = models.CharField(max_length=255)
@@ -33,12 +33,19 @@ class EventApplication(models.Model):
         return self.event_name
 
 
-# -------------------------------
+
 # REQUIREMENTS
-# -------------------------------
+
 class Requirement(models.Model):
-    event = models.ForeignKey(EventApplication, on_delete=models.CASCADE)
-    uploader = models.ForeignKey(User, on_delete=models.CASCADE)
+    event = models.ForeignKey("accounts.EventApplication", on_delete=models.CASCADE)
+    tpc_application = models.ForeignKey(
+        "accounts.TPCApplication",
+        on_delete=models.CASCADE,
+        related_name="requirements",
+        null=True,
+        blank=True
+    )
+    uploader = models.ForeignKey("auth.User", on_delete=models.CASCADE)
     file = models.FileField(upload_to="requirements/")
     description = models.TextField()
     category = models.CharField(max_length=50, default="EOR")
@@ -50,10 +57,12 @@ class Requirement(models.Model):
         return f"{self.description} ({self.status})"
 
 
-# -------------------------------
+
+
+
+
 # STATEMENT OF ACCOUNT
-# -------------------------------
-# models.py
+
 class SoA(models.Model):
     eor = models.ForeignKey(User, on_delete=models.CASCADE)
     event = models.ForeignKey(EventApplication, on_delete=models.CASCADE)
@@ -63,16 +72,16 @@ class SoA(models.Model):
     payment_status = models.CharField(max_length=50, default="Pending")
     soa_file = models.FileField(upload_to="soa_uploads/", blank=True, null=True)
     issued_by_eor = models.BooleanField(default=False)
-    eor_issued_amount = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)  # ✅ new field
+    eor_issued_amount = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)  
 
     def __str__(self):
         return f"SoA {self.payment_code}"
 
 
 
-# -------------------------------
+
 # PAYMENT
-# -------------------------------
+
 class Payment(models.Model):
     related_soa = models.ForeignKey(SoA, on_delete=models.CASCADE)
     proof = models.FileField(upload_to="payments/", blank=True, null=True)
@@ -83,9 +92,9 @@ class Payment(models.Model):
         return f"Payment for {self.related_soa.payment_code}"
 
 
-# -------------------------------
+
 # AUDIT LOG
-# -------------------------------
+
 class AuditLog(models.Model):
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     action = models.CharField(max_length=255)
@@ -96,9 +105,9 @@ class AuditLog(models.Model):
         return f"{self.user} - {self.action}"
 
 
-# -------------------------------
+
 # TPC APPLICATION
-# -------------------------------
+
 class TPCApplication(models.Model):
     event = models.ForeignKey(EventApplication, on_delete=models.CASCADE, related_name="tpc_applications")
     tpc = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tpc_applications")
@@ -107,7 +116,6 @@ class TPCApplication(models.Model):
     payment_proof = models.FileField(upload_to="tpc_payments/", blank=True, null=True)
     payment_status = models.CharField(max_length=50, default="Unpaid")
     
-    # 🟢 NEW: EOR Remarks field (to fix error)
     eor_remarks = models.TextField(blank=True, null=True)
 
     def __str__(self):
@@ -115,9 +123,9 @@ class TPCApplication(models.Model):
 
 
 
-# -------------------------------
+
 # EOR PAYMENT DETAIL (MULTIPLE IMAGES)
-# -------------------------------
+
 class EORPaymentDetail(models.Model):
     event = models.ForeignKey(EventApplication, related_name="payment_details", on_delete=models.CASCADE)
     image = models.ImageField(upload_to="payment_details/")

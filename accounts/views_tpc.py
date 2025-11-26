@@ -10,24 +10,32 @@ def tpc_dashboard(request):
     if request.user.profile.role != "TPC":
         return redirect("login")
 
-    # Fetch all TPC applications for this user
-    applications = TPCApplication.objects.filter(tpc=request.user).select_related("event")
+
+    applications = (
+        TPCApplication.objects.filter(tpc=request.user)
+        .select_related("event")
+        .order_by("-id")
+    )
 
     # Get IDs of events the TPC already applied to
     applied_event_ids = applications.values_list("event_id", flat=True)
 
-    # Fetch approved events that the user hasn't applied for yet
-    available_events = EventApplication.objects.filter(status="Available").exclude(
-        tpc_applications__tpc=request.user,
-        tpc_applications__eor_status__in=["Pending", "Approved"],
+    # Show events with status "Approved" or "Available"
+
+    available_events = (
+        EventApplication.objects.filter(status__in=["Approved", "Available"])
+        .exclude(
+            id__in=applied_event_ids
+        )
+        .order_by("start_date")
     )
 
-    # Debug output (optional)
-    print("\n✅ TPC:", request.user.username)
+    # Debugging 
+    print(f"\n✅ TPC DASHBOARD for {request.user.username}")
     print("Applied event IDs:", list(applied_event_ids))
     print("Available events:", list(available_events.values_list("event_name", "status")))
 
-    # Add "is_past_due" property if applicable
+    # Add property to track 
     today = date.today()
     for app in applications:
         app.is_past_due = hasattr(app, "resubmission_due") and app.resubmission_due and app.resubmission_due < today
@@ -44,22 +52,18 @@ def tpc_dashboard(request):
 
 
 
-
 @login_required
 def tpc_apply_event(request, event_id):
     if request.user.profile.role != "TPC":
         return redirect("login")
 
-    event = get_object_or_404(EventApplication, id=event_id, status="Approved")
+    event = get_object_or_404(EventApplication, id=event_id, status__in=["Approved", "Available"])
 
-    # Prevent duplicate applications
-    if TPCApplication.objects.filter(event=event, tpc=request.user).exists():
-        messages.warning(request, f"You already applied for {event.event_name}.")
-        return redirect("tpc_dashboard")
+    # If an app already exists, reuse it for uploads
+    existing = TPCApplication.objects.filter(event=event, tpc=request.user).first()
 
     if request.method == "POST":
-        # Create TPC application
-        app = TPCApplication.objects.create(
+        app = existing or TPCApplication.objects.create(
             tpc=request.user,
             event=event,
             eor_status="Pending",
@@ -67,19 +71,22 @@ def tpc_apply_event(request, event_id):
             payment_status="Locked",
         )
 
-        # File uploads
+        # ✅ keep event status as-is
+        if event.status not in ["Under Review", "Pending", "Re-submitted"]:
+            EventApplication.objects.filter(id=event.id).update(status=event.status)
+
+        # handle uploaded files from this page 
         uploads = {
             "List of Products & Prices": request.FILES.get("product_list"),
             "Mayor’s/Business Permit or Barangay Clearance": request.FILES.get("business_permit"),
             "Government ID / NBI Clearance": request.FILES.get("gov_id"),
             "Valid Keep Food Safe Certificate (if applicable)": request.FILES.get("kfs_cert"),
         }
-
-        # Create Requirement objects
         for desc, file in uploads.items():
             if file:
                 Requirement.objects.create(
                     event=event,
+                    tpc_application=app,
                     uploader=request.user,
                     file=file,
                     description=desc,
@@ -87,13 +94,15 @@ def tpc_apply_event(request, event_id):
                     status="Pending",
                 )
 
-        messages.success(request, f"Application and requirements for '{event.event_name}' submitted for BAO review.")
+        messages.success(request, f"Application submitted for '{event.event_name}'.")
         return redirect("tpc_dashboard")
 
-    return render(request, "dashboards/tpc_apply_event.html", {"event": event})
+    # GET → show the application/upload page
+    return render(request, "dashboards/tpc_apply_event.html", {"event": event, "existing": existing})
 
 
-# 💳 Upload Payment Proof
+
+# Upload Payment Proof
 @login_required
 def tpc_upload_payment(request, app_id):
     if request.user.profile.role != "TPC":
@@ -112,13 +121,13 @@ def tpc_upload_payment(request, app_id):
     return redirect("tpc_dashboard")
 
 
-# 📎 Upload Requirements
+# Upload Requirements
 @login_required
 def tpc_upload_requirements(request, app_id):
     #TPC uploads requirement files after EOR approval.
     app = get_object_or_404(TPCApplication, id=app_id, tpc=request.user)
 
-    # ✅ Security check: Only allow if EOR approved
+    # Security check: Only allow if EOR approved
     if app.eor_status != "Approved":
         messages.error(request, "You can only upload requirements after EOR approval.")
         return redirect("tpc_dashboard")
@@ -153,7 +162,7 @@ def tpc_pay_eor(request, app_id):
     tpc_app = get_object_or_404(TPCApplication, id=app_id)
     event = tpc_app.event
 
-    # ✅ Multiple payment images from related model
+    # Multiple payment images from related model
     eor_payment_details = event.payment_details.all()
 
     if request.method == "POST":

@@ -101,46 +101,46 @@
     </div>
   </div>
 
-  <!-- 🟩 Available Events -->
-  <div class="card shadow-sm border-0">
-    <div class="card-header bg-light fw-semibold">
-      <i class="bi bi-calendar-event"></i> Available Events to Join
-    </div>
-    <div class="card-body">
-      <table class="table table-hover align-middle text-center">
-        <thead class="table-success">
-          <tr>
-            <th>Event Name</th>
-            <th>Venue</th>
-            <th>Start</th>
-            <th>End</th>
-            <th>Status</th>
-            <th>Apply</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for event in available_events %}
-          <tr>
-            <td>{{ event.event_name }}</td>
-            <td>{{ event.venue }}</td>
-            <td>{{ event.start_date|date:"M d, Y" }}</td>
-            <td>{{ event.end_date|date:"M d, Y" }}</td>
-            <td><span class="badge bg-success">Open</span></td>
-            <td>
-              <a href="{% url 'tpc_apply_event' event.id %}" class="btn btn-primary btn-sm">Apply</a>
-            </td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="6" class="text-center text-muted py-3">
-              No available events to join.
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+ <!-- 🟩 Available Events -->
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-light fw-semibold">
+    <i class="bi bi-calendar-event"></i> Available Events to Join
   </div>
+  <div class="card-body">
+    <table class="table table-hover align-middle text-center">
+      <thead class="table-success">
+        <tr>
+          <th>Event Name</th>
+          <th>Venue</th>
+          <th>Start</th>
+          <th>End</th>
+          <th>Status</th>
+          <th>Apply</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for event in available_events %}
+        <tr>
+          <td>{{ event.event_name }}</td>
+          <td>{{ event.venue }}</td>
+          <td>{{ event.start_date|date:"M d, Y" }}</td>
+          <td>{{ event.end_date|date:"M d, Y" }}</td>
+          <td><span class="badge bg-success">Open</span></td>
+          <td>
+             <a href="{% url 'tpc_apply_event' event.id %}" class="btn btn-primary btn-sm">Apply</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="text-center text-muted py-3">
+            No available events to join.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

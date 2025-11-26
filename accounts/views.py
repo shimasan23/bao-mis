@@ -27,9 +27,7 @@ from .models import (
     AuditLog,
     EORPaymentDetail,
 )
-# ---------------------------
 # Auth
-# ---------------------------
 def register(request):
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
@@ -99,14 +97,9 @@ def home(request):
             return redirect('tpc_dashboard')
         elif role == 'BAO':
             return redirect('bao_home')
-    return redirect('login')  # ✅ redirect to login if not authenticated
+    return redirect('login')  # edirect to login if not authenticated
 
-
-
-# ---------------------------
 # EOR dashboard (simple version)
-# ---------------------------
-
 
 from django.utils import timezone
 
@@ -118,16 +111,16 @@ def bao_dashboard(request):
         payment_id = request.POST.get("payment_id")
         payment = get_object_or_404(Payment, id=payment_id)
 
-        # ✅ Mark payment verified
+        # Mark payment verified
         payment.status = "Verified"
         payment.save(update_fields=["status"])
 
-        # ✅ Update SoA
+        # Update SoA
         soa = payment.related_soa
         soa.payment_status = "Verified"
         soa.save(update_fields=["payment_status"])
 
-        # ✅ Fetch fresh event from DB to avoid stale cache
+        # Fetch fresh event 
         event = EventApplication.objects.get(id=soa.event.id)
         event.status = "Archived"
         event.save(update_fields=["status"])
@@ -136,7 +129,7 @@ def bao_dashboard(request):
         return redirect("bao_dashboard")
 
 
-    # ---------------------------- POST (AJAX/actions) ----------------------------
+    # AJAX
     if request.method == "POST":
         event_id = request.POST.get("event_id")
         req_id = request.POST.get("req_id")
@@ -144,7 +137,7 @@ def bao_dashboard(request):
         remarks = request.POST.get("remarks", "")
         is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
 
-        # 1️⃣ Requirement-level Approve / Reject
+        # 1️Requirement-level Approve / Reject
         if req_id:
             try:
                 req = Requirement.objects.get(id=req_id)
@@ -172,7 +165,7 @@ def bao_dashboard(request):
             messages.success(request, f"Requirement '{req.description}' marked as {req.status}.")
             return redirect("bao_dashboard")
 
-        # 2️⃣ Event-level Approve / Reject / Resubmit
+        # 2️Event-level Approve / Reject / Resubmit
         if event_id:
             try:
                 event = EventApplication.objects.get(id=event_id)
@@ -180,7 +173,7 @@ def bao_dashboard(request):
                 msg = {"status": "error", "message": "Event not found."}
                 return JsonResponse(msg) if is_ajax else redirect("bao_dashboard")
 
-            # ✅ Handle SoA Upload
+            # Handle SoA Upload
             if action == "upload_soa":
                 soa_file = request.FILES.get("soa_file")
                 if not soa_file:
@@ -197,7 +190,7 @@ def bao_dashboard(request):
                 )
                 return JsonResponse({"status": "success", "message": "SoA uploaded successfully."})
 
-            # ✅ Normal event status logic
+            # Normal event status logic
             event.remarks = remarks
             event.reviewed_by_bao = request.user
             if action in ["approve", "approved"]:
@@ -225,7 +218,7 @@ def bao_dashboard(request):
         # Invalid POST
         return JsonResponse({"status": "error", "message": "Invalid POST data."}) if is_ajax else redirect("bao_dashboard")
 
-    # ---------------------------- GET (Render Dashboard) ----------------------------
+    
     search = request.GET.get("search", "")
     status = request.GET.get("status", "")
 
@@ -237,17 +230,17 @@ def bao_dashboard(request):
     if status:
         all_events = all_events.filter(status__icontains=status)
 
-    # ✅ Applications: pending or active
+    # Applications: pending or active
     active_events = all_events.filter(
         status__in=["Pending", "Under Review", "Approved", "For Payment", "Rejected", "Closed", "For TPC Payment", "For Payment"]
     )
 
-    # ✅ Re-submissions: explicitly match real DB values
+    # Re-submissions: explicitly match real DB values
     resubmitted_events = all_events.filter(
         status__in=["Re-submitted", "Needs Resubmission"]
     )
 
-    # ✅ Archived: finalized or closed
+    # Archived: finalized or closed
     archived_events = all_events.filter(status__in=["Archived"])
 
     soas = SoA.objects.all()
@@ -284,9 +277,7 @@ def bao_dashboard(request):
 
     return render(request, "dashboards/bao_dashboard.html", context)
 
-# ---------------------------
 # SoA create / upload / verify
-# ---------------------------
 
 @ login_required
 def create_soa(request, event_id):
@@ -305,7 +296,7 @@ def create_soa(request, event_id):
         payment_code=code,
         eor=event.eor,
         event=event,
-        total_amount=0,  # adjust as needed
+        total_amount=0,  
         issued_date=datetime.now().date()
     )
 
@@ -336,8 +327,6 @@ def bao_upload_soa(request, event_id):
                 "total_amount": Decimal("0.00"),
             },
         )
-
-        # (Optional) remove old file if replacing
         if soa.soa_file:
             soa.soa_file.delete(save=False)
 
@@ -365,10 +354,8 @@ def bao_verify_payment(request, soa_id):
     messages.success(request, f"SoA {soa.payment_code} marked as Verified.")
     return redirect('bao_dashboard')
 
-
-# ---------------------------
 # Reports / export / receipts / audit logs
-# ---------------------------
+
 
 @login_required
 def bao_reports(request):
@@ -376,16 +363,14 @@ def bao_reports(request):
     # 🔒 Restrict to BAO only
     if request.user.profile.role != 'BAO':
         return redirect('login')
+    #  Filters
 
-    # -------------------------------------------------------------------------
-    # 🧭 Filters
-    # -------------------------------------------------------------------------
     selected_name = request.GET.get('name', '').strip()
     selected_month = request.GET.get('month', '')
     selected_year = request.GET.get('year', '')
     export = request.GET.get('export', '')
 
-    # 🟢 Archived events only
+    # Archived events only
     events = EventApplication.objects.filter(status="Archived")
 
     # Apply filters
@@ -403,10 +388,7 @@ def bao_reports(request):
             pass
 
     events = events.order_by("start_date")
-
-    # -------------------------------------------------------------------------
-    # 🧮 Gather export data (with SoA issued amount)
-    # -------------------------------------------------------------------------
+    #  Gather export data (with SoA issued amount)
     export_data = []
     total_issued = 0.0
 
@@ -423,9 +405,8 @@ def bao_reports(request):
             "Issued Amount": issued,
         })
 
-    # -------------------------------------------------------------------------
-    # 📤 Excel Export (Total moved to top right)
-    # -------------------------------------------------------------------------
+    #  Excel Export (Total moved to top right)
+
     if export == 'excel':
         df = pd.DataFrame(export_data)
 
@@ -435,7 +416,7 @@ def bao_reports(request):
             df.to_excel(writer, index=False, sheet_name='Archived Events')
             ws = writer.sheets['Archived Events']
 
-            # Write TOTAL at top-right (H1, I1)
+            # Write TOTAL at top-right
             ws['H1'] = "TOTAL ISSUED AMOUNT"
             ws['I1'] = f"₱{total_issued:,.2f}"
 
@@ -452,9 +433,8 @@ def bao_reports(request):
         return response
 
 
-    # -------------------------------------------------------------------------
-    # 📄 PDF Export (Filtered)
-    # -------------------------------------------------------------------------
+    #  PDF Export (Filtered)
+
     elif export == 'pdf':
         buffer = io.BytesIO()
         p = canvas.Canvas(buffer, pagesize=letter)
@@ -479,9 +459,8 @@ def bao_reports(request):
         buffer.seek(0)
         return HttpResponse(buffer, content_type='application/pdf')
 
-    # -------------------------------------------------------------------------
-    # 📅 Dropdown data for months and years
-    # -------------------------------------------------------------------------
+    #  Dropdown data for months and years
+
     months = [
         {"num": i, "name": datetime(2000, i, 1).strftime("%B")}
         for i in range(1, 13)
@@ -489,9 +468,8 @@ def bao_reports(request):
     current_year = datetime.now().year
     years = list(range(2020, current_year + 2))
 
-    # -------------------------------------------------------------------------
-    # 🧩 Render Page
-    # -------------------------------------------------------------------------
+    #  Render Page
+
     context = {
         "events": events,
         "selected_name": selected_name,
@@ -503,10 +481,8 @@ def bao_reports(request):
     return render(request, "dashboards/reports.html", context)
 
 
+# Update Issued Amount (AJAX)
 
-# -------------------------------------------------------------------------
-# 🧾 Update Issued Amount (AJAX)
-# -------------------------------------------------------------------------
 @require_POST
 @login_required
 def update_eor_amount(request, event_id):
@@ -546,7 +522,7 @@ def bao_export_csv(request):
         issued = float(soa.eor_issued_amount) if soa and soa.eor_issued_amount else 0.0
         total += issued
 
-    # 🟢 Write total first (top row)
+    # Write total first (top row)
     writer.writerow(["", "", "", "", "TOTAL ISSUED AMOUNT", f"₱{total:,.2f}"])
     writer.writerow([])  # empty spacer row
 
@@ -610,9 +586,8 @@ def download_receipt(request, soa_id):
     buffer.seek(0)
     return FileResponse(buffer, as_attachment=True, filename=f"Receipt_{soa.payment_code}.pdf")
 
-# -------------------------------
-# 🏠 BAO HOME DASHBOARD
-# -------------------------------
+#  BAO HOME DASHBOARD
+
 @login_required
 def bao_home(request):
     """Summary dashboard for BAO"""
@@ -630,16 +605,18 @@ def bao_home(request):
     return render(request, "dashboards/bao_home.html", context)
 
 
-# -------------------------------
-# 👥 BAO – CONCESSIONAIRE APPLICATIONS LIST
-# -------------------------------
+
+#  BAO – CONCESSIONAIRE APPLICATIONS LIST
+
 @login_required
 def bao_review_tpc_list(request):
     if request.user.profile.role != "BAO":
         return redirect("login")
 
     grouped_tpc_apps = defaultdict(list)
-    tpc_apps = TPCApplication.objects.select_related("event", "tpc", "event__eor").filter(eor_status="Approved")
+    tpc_apps = TPCApplication.objects.select_related("event", "tpc", "event__eor").filter(
+    eor_status__in=["Approved", "Rejected"]
+)
 
     for app in tpc_apps:
         grouped_tpc_apps[app.event].append(app)
@@ -651,11 +628,11 @@ from django.shortcuts import get_object_or_404
 
 @login_required
 def bao_review_tpc_requirements(request, app_id):
-    # ✅ Fetch the TPCApplication first (for both GET and POST)
+    # Fetch the TPCApplication first (for both GET and POST)
     app = get_object_or_404(TPCApplication, id=app_id)
     requirements = Requirement.objects.filter(event=app.event, uploader=app.tpc, category="TPC")
 
-    # ✅ Handle Approve/Reject via AJAX POST
+    # Handle Approve/Reject via AJAX POST
     if request.method == "POST":
         action = request.POST.get("action")
         remarks = request.POST.get("remarks", "")
@@ -673,7 +650,7 @@ def bao_review_tpc_requirements(request, app_id):
 
         return JsonResponse({"status": "error", "message": "Invalid action"})
 
-    # ✅ Normal GET (display page)
+    #  Normal GET (display page)
     context = {
         "app": app,
         "requirements": requirements,
@@ -709,7 +686,7 @@ def bao_create_event(request):
             status="Approved",
         )
 
-        # Save multiple payment method images (jpg/png)
+        # Save multiple payment method images 
         files = request.FILES.getlist("payment_files")
         for f in files:
             if f.content_type.startswith("image/"):

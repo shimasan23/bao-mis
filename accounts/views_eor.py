@@ -52,7 +52,7 @@ def eor_create_event(request):
                     status="Pending"
                 )
 
-        # 🟢 NEW: Handle Multiple Payment Images (QR codes, GCash, BPI, etc.)
+        # Handle Multiple Payment Images (QR codes, GCash, BPI, etc.)
         if request.FILES.getlist("payment_images"):
             for image in request.FILES.getlist("payment_images"):
                 EORPaymentDetail.objects.create(event=event, image=image)
@@ -148,23 +148,18 @@ def eor_resubmit_event(request, event_id):
     event = get_object_or_404(EventApplication, id=event_id, eor=request.user)
 
     if request.method == 'POST':
-        # 1️⃣ Iterate through all uploaded requirement files
         for key, file in request.FILES.items():
             if key.startswith('req_') and key.endswith('_file'):
-                # Extract requirement ID from field name
                 try:
                     req_id = int(key.split('_')[1])
                 except ValueError:
                     continue  # Skip invalid keys
 
                 req = get_object_or_404(Requirement, id=req_id, event=event)
-
-                # 2️⃣ Replace old file with the newly uploaded one
                 req.file = file
                 req.status = 'Under Review'
                 req.save()
 
-        # 3️⃣ After resubmission, mark the entire event for BAO re-review
         event.status = 'Re-submitted'
         event.save()
 
@@ -173,8 +168,6 @@ def eor_resubmit_event(request, event_id):
             f"Event '{event.event_name}' requirements successfully re-submitted for BAO review."
         )
         return redirect('eor_manage_events')
-
-    # 4️⃣ If not POST, redirect back safely
     return redirect('eor_manage_events')
 
 
@@ -185,12 +178,12 @@ def eor_manage_tpc_applications(request, event_id):
     event = get_object_or_404(EventApplication, id=event_id, eor=request.user)
     tpc_apps = TPCApplication.objects.filter(event=event)
 
-    # ✅ Handle “Close Applications” button
+    # Handle “Close Applications” button
     if request.POST.get("action") == "close_applications":
         event_id = request.POST.get("event_id")
         event = get_object_or_404(EventApplication, id=event_id)
 
-        # ✅ Check if there are pending TPCs
+        # Check if there are pending TPCs
         from django.db.models import Q
         pending = TPCApplication.objects.filter(
             event=event
@@ -210,11 +203,11 @@ def eor_manage_tpc_applications(request, event_id):
                 "message": f"There are {rejected.count()} rejected TPCs. Are you sure you want to close applications?"
             })
 
-        # ✅ Close applications
+        #  Close applications
         event.status = "Closed"
         event.save(update_fields=["status"])
 
-        # 🟢 Log the closure
+        # Log the closure
         AuditLog.objects.create(
             user=request.user,
             action="Closed applications for event",
@@ -226,7 +219,7 @@ def eor_manage_tpc_applications(request, event_id):
             "message": f"Applications for {event.event_name} have been closed successfully."
         })
 
-    # ✅ Handle status change via AJAX
+    # Handle status change via AJAX
     if request.method == "POST" and request.headers.get("x-requested-with") == "XMLHttpRequest":
         app_id = request.POST.get("app_id")
         action = request.POST.get("action")
@@ -249,7 +242,7 @@ def eor_manage_tpc_applications(request, event_id):
         except TPCApplication.DoesNotExist:
             return JsonResponse({"status": "error", "message": "Application not found."})
 
-    # ✅ Render template
+    #  Render template
     return render(request, "dashboards/eor_manage_tpc_applications.html", {
         "event": event,
         "tpc_apps": tpc_apps,
@@ -263,7 +256,7 @@ def eor_upload_payment_proof(request, soa_id):
     if request.method == 'POST' and 'proof_of_payment' in request.FILES:
         proof = request.FILES['proof_of_payment']
 
-        # ✅ Create or update related Payment record
+        # Create or update related Payment record
         payment, created = Payment.objects.get_or_create(soa=soa)
         payment.proof_of_payment = proof
         payment.status = 'Pending Verification'
@@ -292,7 +285,7 @@ def eor_pay_soa_detail(request, event_id):
     soa = SoA.objects.filter(event=event).first()
     payment = Payment.objects.filter(related_soa=soa).first() if soa else None
 
-    # 💰 Issue Payment to Concessionaires
+    #  Issue Payment to Concessionaires
     if request.method == "POST" and "amount" in request.POST:
         amount = request.POST.get("amount")
         if not amount:
@@ -313,7 +306,7 @@ def eor_pay_soa_detail(request, event_id):
         messages.success(request, f"Amount ₱{amount} issued to concessionaires for {event.event_name}.")
         return redirect("eor_pay_soa_detail", event_id=event.id)
 
-    # 🧾 Upload SoA Payment Proof to BAO
+    #  Upload SoA Payment Proof to BAO
     elif request.method == "POST" and "proof_of_payment" in request.FILES:
         if not soa:
             messages.error(request, "No SoA found for this event.")
@@ -347,7 +340,7 @@ def eor_tpc_payment_tracker(request, event_id):
         eor_status="Approved",
         bao_status="Approved"
     )
-    # ✅ Handle AJAX (approve/remove)
+    #  Handle AJAX (approve/remove)
     if request.method == "POST" and request.headers.get("x-requested-with") == "XMLHttpRequest":
         app_id = request.POST.get("app_id")
         action = request.POST.get("action")
@@ -370,7 +363,7 @@ def eor_tpc_payment_tracker(request, event_id):
 
         return JsonResponse({"status": "success", "new_status": app.eor_status})
 
-    # ✅ Render template normally
+    #  Render template normally
     return render(request, "dashboards/eor_tpc_payment_tracker.html", {
         "event": event,
         "tpc_apps": tpc_apps
